@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+uploads/scribbles/*
+uploads/exports/*
+!uploads/scribbles/.gitkeep
+!uploads/exports/.gitkeep
+*.log
