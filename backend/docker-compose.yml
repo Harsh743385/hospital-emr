@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: emr-postgres
+    environment:
+      POSTGRES_DB: emr_db
+      POSTGRES_USER: emr_user
+      POSTGRES_PASSWORD: emr_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql
+      - ./sql/002_seed.sql:/docker-entrypoint-initdb.d/002_seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emr_user -d emr_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: emr-backend
+    environment:
+      DATABASE_URL: postgresql://emr_user:emr_pass@postgres:5432/emr_db
+      JWT_ACCESS_SECRET: local_dev_access_secret_key_change_in_prod
+      JWT_REFRESH_SECRET: local_dev_refresh_secret_key_change_in_prod
+      JWT_ACCESS_EXPIRY: 15m
+      JWT_REFRESH_EXPIRY: 7d
+      NODE_ENV: development
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:3001
+      UPLOAD_DIR: ./uploads
+      MAX_FILE_SIZE: "10485760"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/uploads
+
+  admin-panel:
+    build:
+      context: ../admin
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+    container_name: emr-admin
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api/v1
+      PORT: 3001
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
